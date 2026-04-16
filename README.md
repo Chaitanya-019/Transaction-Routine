@@ -4,6 +4,12 @@ A REST API for managing cardholder accounts and transactions.
 
 ## Running
 
+With Docker:
+```bash
+./run.sh
+```
+
+Without Docker:
 ```bash
 go run cmd/api/main.go
 ```
