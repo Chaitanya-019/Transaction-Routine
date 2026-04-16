@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"log"
 	"time"
 	"transactions/internal/model"
 )
@@ -25,28 +26,37 @@ func New(repo Repo) *Service {
 
 func (s *Service) CreateAccount(docNumber string) (*model.Account, error) {
 	if docNumber == "" {
+		log.Println("error: CreateAccount called with empty document_number")
 		return nil, fmt.Errorf("document_number is required")
 	}
+	log.Printf("creating account for document_number %s", docNumber)
 	acc := &model.Account{DocumentNumber: docNumber}
 	return s.repo.SaveAccount(acc), nil
 }
 
 func (s *Service) GetAccount(id int) (*model.Account, error) {
+	log.Printf("fetching account %d", id)
 	acc, ok := s.repo.FindAccount(id)
 	if !ok {
+		log.Printf("error: account %d not found", id)
 		return nil, fmt.Errorf("account %d not found", id)
 	}
 	return acc, nil
 }
 
 func (s *Service) CreateTransaction(accountID, opTypeID int, amount float64) (*model.Transaction, error) {
+	log.Printf("creating transaction for account %d, operation_type %d, amount %.2f", accountID, opTypeID, amount)
+
 	if _, ok := s.repo.FindAccount(accountID); !ok {
+		log.Printf("error: account %d not found", accountID)
 		return nil, fmt.Errorf("account %d not found", accountID)
 	}
 	if _, ok := model.OperationTypes[opTypeID]; !ok {
+		log.Printf("error: invalid operation_type_id %d", opTypeID)
 		return nil, fmt.Errorf("operation_type_id %d is not valid", opTypeID)
 	}
 	if amount == 0 {
+		log.Println("error: transaction amount cannot be zero")
 		return nil, fmt.Errorf("amount cannot be zero")
 	}
 
