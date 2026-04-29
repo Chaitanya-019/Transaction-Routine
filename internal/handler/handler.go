@@ -83,13 +83,14 @@ func (h *Handler) createTransaction(w http.ResponseWriter, r *http.Request) {
 		AccountID       int     `json:"account_id"`
 		OperationTypeID int     `json:"operation_type_id"`
 		Amount          float64 `json:"amount"`
+		Balance         float64 `json:"balance"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
-	tx, err := h.svc.CreateTransaction(body.AccountID, body.OperationTypeID, body.Amount)
+	tx, err := h.svc.CreateTransaction(body.AccountID, body.OperationTypeID, body.Amount, body.Balance)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

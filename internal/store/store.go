@@ -49,3 +49,22 @@ func (s *Store) SaveTransaction(tx *model.Transaction) *model.Transaction {
 	s.nextTxID++
 	return tx
 }
+
+func (s *Store) GetAccountTransactions(accountID int) []*model.Transaction {
+	var accountTransactions []*model.Transaction
+	for _, tx := range s.transactions {
+		if tx.AccountID == accountID {
+			accountTransactions = append(accountTransactions, tx)
+		}
+	}
+	return accountTransactions
+}
+
+func (s *Store) UpdateTransaction(tx *model.Transaction) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	//log.Println("Updating transaction", tx.TransactionID)
+	s.transactions[tx.TransactionID-1] = tx
+	return
+}

@@ -3,6 +3,7 @@ package service
 import (
 	"fmt"
 	"log"
+	"math"
 	"time"
 	"transactions/internal/model"
 )
@@ -11,6 +12,8 @@ type Repo interface {
 	SaveAccount(acc *model.Account) *model.Account
 	FindAccount(id int) (*model.Account, bool)
 	SaveTransaction(tx *model.Transaction) *model.Transaction
+	GetAccountTransactions(accountID int) []*model.Transaction
+	UpdateTransaction(tx *model.Transaction)
 }
 
 // purchases and withdrawals must always be negative
@@ -44,7 +47,7 @@ func (s *Service) GetAccount(id int) (*model.Account, error) {
 	return acc, nil
 }
 
-func (s *Service) CreateTransaction(accountID, opTypeID int, amount float64) (*model.Transaction, error) {
+func (s *Service) CreateTransaction(accountID, opTypeID int, amount, balance float64) (*model.Transaction, error) {
 	log.Printf("creating transaction for account %d, operation_type %d, amount %.2f", accountID, opTypeID, amount)
 
 	if _, ok := s.repo.FindAccount(accountID); !ok {
@@ -66,12 +69,58 @@ func (s *Service) CreateTransaction(accountID, opTypeID int, amount float64) (*m
 	} else if !mustBeNegative[opTypeID] && amount < 0 {
 		amount = -amount
 	}
+	balance = amount
 
 	tx := &model.Transaction{
 		AccountID:       accountID,
 		OperationTypeID: opTypeID,
 		Amount:          amount,
+		Balance:         balance,
 		EventDate:       time.Now(),
 	}
-	return s.repo.SaveTransaction(tx), nil
+
+	rebalancesBalance := s.Rebalance(tx)
+	tx.Balance = rebalancesBalance
+
+	s.repo.SaveTransaction(tx)
+	s.LogAccountTransactions(tx)
+
+	return tx, nil
+}
+
+func (s *Service) Rebalance(tx *model.Transaction) float64 {
+	if tx.Balance < 0 {
+		return tx.Balance
+	}
+	balanceAvail := tx.Balance
+
+	transactions := s.repo.GetAccountTransactions(tx.AccountID)
+
+	for _, transaction := range transactions {
+		if balanceAvail <= 0 {
+			break
+		}
+		if transaction.Balance < 0 {
+			if math.Abs(transaction.Balance) <= balanceAvail {
+				balanceAvail += transaction.Balance
+				transaction.Balance = 0
+				//log.Println("TransactionID -107: ", transaction.TransactionID)
+				s.repo.UpdateTransaction(transaction)
+			} else {
+				transaction.Balance = transaction.Balance + balanceAvail
+				balanceAvail = 0
+				s.repo.UpdateTransaction(transaction)
+			}
+		}
+	}
+	log.Println("Avaialble Credit amount post rebalance : ", balanceAvail)
+	return balanceAvail
+}
+
+func (s *Service) LogAccountTransactions(tx *model.Transaction) {
+	transactions := s.repo.GetAccountTransactions(tx.AccountID)
+
+	for _, tx := range transactions {
+		log.Println("|", tx.TransactionID, "|", tx.AccountID, "|", tx.Amount, "|", tx.Balance)
+	}
 }
